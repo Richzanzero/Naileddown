@@ -4,75 +4,86 @@
 
 @layer base {
   :root {
-    --background: 11 15 25;
-    --foreground: 248 250 252;
-    --card: 23 32 51;
-    --card-foreground: 248 250 252;
-    --popover: 23 32 51;
-    --popover-foreground: 248 250 252;
-    --primary: 233 115 22;
+    --background: 250 248 244;
+    --foreground: 41 37 36;
+    --card: 255 255 255;
+    --card-foreground: 41 37 36;
+    --primary: 180 83 9;
     --primary-foreground: 255 255 255;
-    --secondary: 52 57 70;
-    --secondary-foreground: 248 250 252;
-    --muted: 52 57 70;
-    --muted-foreground: 148 163 184;
-    --accent: 233 115 22;
+    --secondary: 245 243 239;
+    --secondary-foreground: 68 64 60;
+    --muted: 250 248 244;
+    --muted-foreground: 120 113 108;
+    --accent: 22 101 52;
     --accent-foreground: 255 255 255;
-    --destructive: 239 68 68;
+    --destructive: 185 28 28;
     --destructive-foreground: 255 255 255;
-    --border: 51 65 85;
-    --input: 51 65 85;
-    --ring: 233 115 22;
-    --radius: 0.75rem;
+    --border: 214 211 209;
+    --input: 250 248 244;
+    --ring: 180 83 9;
+    --radius: 0.5rem;
   }
 
   * {
-    @apply border-slate-700/50;
+    @apply border-stone-300;
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-slate-950 text-slate-100 antialiased;
+    @apply bg-stone-100 text-stone-800 antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 
-  /* Custom scrollbar */
+  /* Functional scrollbar */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
   ::-webkit-scrollbar-track {
-    @apply bg-slate-900;
+    @apply bg-stone-200;
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-700 rounded-full;
+    @apply bg-stone-400 rounded;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-600;
+    @apply bg-stone-500;
+  }
+
+  ::selection {
+    @apply bg-amber-200 text-amber-900;
   }
 }
 
 @layer components {
+  /* Solid, functional buttons */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-primary {
-    @apply btn bg-brand-500 text-white hover:bg-brand-600 focus:ring-brand-500 shadow-lg shadow-brand-500/25;
+    @apply btn bg-amber-700 text-white hover:bg-amber-800 focus:ring-amber-600;
   }
 
   .btn-secondary {
-    @apply btn bg-slate-800 text-slate-100 hover:bg-slate-700 focus:ring-slate-600 border border-slate-700;
+    @apply btn bg-stone-200 text-stone-800 hover:bg-stone-300 focus:ring-stone-400;
   }
 
   .btn-ghost {
-    @apply btn bg-transparent text-slate-300 hover:bg-slate-800 hover:text-slate-100;
+    @apply btn bg-transparent text-stone-700 hover:bg-stone-200;
   }
 
   .btn-danger {
-    @apply btn bg-red-600 text-white hover:bg-red-700 focus:ring-red-500;
+    @apply btn bg-red-700 text-white hover:bg-red-800 focus:ring-red-600;
+  }
+
+  .btn-accent {
+    @apply btn bg-green-700 text-white hover:bg-green-800 focus:ring-green-600;
   }
 
   .btn-sm {
@@ -80,79 +91,97 @@
   }
 
   .btn-lg {
-    @apply px-6 py-3 text-base;
+    @apply px-5 py-2.5 text-base;
   }
 
-  .btn-xl {
-    @apply px-8 py-4 text-lg;
-  }
-
-  .btn-free {
-    @apply btn bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700 focus:ring-emerald-500 shadow-lg shadow-emerald-500/25 font-bold;
-  }
-
-  .btn-icon {
-    @apply p-2;
-  }
-
+  /* Clean form inputs */
   .input {
-    @apply w-full rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 transition-all duration-200 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20;
+    @apply w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-500 transition-colors;
+  }
+
+  .input:focus {
+    @apply border-amber-600 outline-none ring-2 ring-amber-100;
   }
 
   .input-error {
-    @apply border-red-500 focus:border-red-500 focus:ring-red-500/20;
+    @apply border-red-500 focus:border-red-500 focus:ring-red-100;
   }
 
   .label {
-    @apply block text-sm font-medium text-slate-300 mb-1.5;
+    @apply block text-sm font-semibold text-stone-700 mb-1;
   }
 
+  /* Solid cards */
   .card {
-    @apply rounded-xl border border-slate-800 bg-slate-900/50 backdrop-blur-sm p-6;
+    @apply rounded-lg bg-white border border-stone-200 p-5 shadow-sm;
   }
 
   .card-hover {
-    @apply card transition-all duration-200 hover:border-slate-700 hover:bg-slate-900/80;
+    @apply card hover:border-stone-300 hover:shadow transition-all;
   }
 
+  /* Functional badges */
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-bold uppercase tracking-wide;
   }
 
-  .badge-orange {
-    @apply badge bg-brand-500/20 text-brand-400;
+  .badge-amber {
+    @apply badge bg-amber-100 text-amber-800;
   }
 
   .badge-green {
-    @apply badge bg-emerald-500/20 text-emerald-400;
+    @apply badge bg-green-100 text-green-800;
   }
 
   .badge-blue {
-    @apply badge bg-blue-500/20 text-blue-400;
+    @apply badge bg-blue-100 text-blue-800;
   }
 
   .badge-red {
-    @apply badge bg-red-500/20 text-red-400;
+    @apply badge bg-red-100 text-red-800;
   }
 
   .badge-yellow {
-    @apply badge bg-amber-500/20 text-amber-400;
+    @apply badge bg-yellow-100 text-yellow-800;
   }
 
   .badge-gray {
-    @apply badge bg-slate-500/20 text-slate-400;
+    @apply badge bg-stone-200 text-stone-700;
   }
 
-  .glass {
-    @apply bg-slate-900/40 backdrop-blur-xl border border-slate-800/50;
+  /* Status indicators */
+  .status-dot {
+    @apply w-2 h-2 rounded-full;
   }
 
-  .gradient-text {
-    @apply bg-gradient-to-r from-brand-400 via-brand-500 to-amber-500 bg-clip-text text-transparent;
+  .status-active {
+    @apply status-dot bg-green-600;
   }
 
-  .gradient-border {
-    @apply relative before:absolute before:inset-0 before:rounded-xl before:p-[1px] before:bg-gradient-to-r before:from-brand-500/50 before:via-brand-600/50 before:to-amber-500/50 before:-z-10;
+  .status-pending {
+    @apply status-dot bg-yellow-500;
+  }
+
+  .status-inactive {
+    @apply status-dot bg-stone-400;
+  }
+
+  /* Simple dividers */
+  .divider {
+    @apply h-px w-full bg-stone-200;
+  }
+
+  /* Navigation */
+  .nav-item {
+    @apply flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors;
+  }
+
+  .nav-item-active {
+    @apply nav-item bg-amber-100 text-amber-900;
+  }
+
+  .nav-item-inactive {
+    @apply nav-item text-stone-600 hover:bg-stone-200 hover:text-stone-900;
   }
 }
 
@@ -160,25 +189,4 @@
   .text-balance {
     text-wrap: balance;
   }
-
-  .animate-delay-100 {
-    animation-delay: 100ms;
-  }
-
-  .animate-delay-200 {
-    animation-delay: 200ms;
-  }
-
-  .animate-delay-300 {
-    animation-delay: 300ms;
-  }
-
-  .animate-delay-400 {
-    animation-delay: 400ms;
-  }
-
-  .animate-delay-500 {
-    animation-delay: 500ms;
-  }
 }
-

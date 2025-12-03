@@ -2,25 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
-import currency from 'currency.js';
-import {
-  UserIcon,
-  MapPinIcon,
-  DocumentTextIcon,
-  CurrencyPoundIcon,
-  CalendarIcon,
-  ClockIcon,
-  ShieldCheckIcon,
-  PhotoIcon,
-  CheckIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from '@heroicons/react/24/outline';
 import { contractsApi, connectionsApi } from '@/lib/api';
 
 interface Contract {
@@ -28,51 +12,30 @@ interface Contract {
   uuid: string;
   jobNickName: string;
   status: string;
-  contractType: string;
   worksDescription?: string;
-  workDescriptionArray?: any[];
   startDate?: string;
-  completionDate?: string;
   durationInterval?: number;
   durationPeriod?: string;
   totalCostInc: string;
-  totalCostExc: string;
-  totalTaxContent: string;
   paymentType?: string;
   tradeInsurancesArray?: any;
   clientInsurancesArray?: any;
-  ownerId?: number;
   owner?: any;
-  ownerAddress?: any;
-  tradeAddress?: any;
   siteAddress?: any;
-  payments?: any[];
-  warranties?: any[];
-  workExclusions?: any[];
-  accessSchedules?: any[];
   builderSteps?: any[];
 }
 
 interface Homeowner {
   id: number;
-  uuid: string;
-  contactName?: string;
-  contactSurname?: string;
-  contactEmail?: string;
-  user: {
-    firstName: string;
-    lastName: string;
-    email: string;
-  };
-  addresses?: any[];
+  user: { firstName: string; lastName: string; email: string };
 }
 
 const steps = [
-  { id: 'whoWhere', label: 'Who & Where', icon: UserIcon },
-  { id: 'jobDetails', label: 'Job Details', icon: DocumentTextIcon },
-  { id: 'payments', label: 'Payments', icon: CurrencyPoundIcon },
-  { id: 'siteAccess', label: 'Schedule', icon: CalendarIcon },
-  { id: 'documentsWarranties', label: 'Insurance', icon: ShieldCheckIcon },
+  { id: 'whoWhere', label: 'Customer' },
+  { id: 'jobDetails', label: 'Work' },
+  { id: 'payments', label: 'Payment' },
+  { id: 'siteAccess', label: 'Schedule' },
+  { id: 'documentsWarranties', label: 'Insurance' },
 ];
 
 export default function ContractEditPage() {
@@ -83,9 +46,8 @@ export default function ContractEditPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
 
-  const { register, handleSubmit, watch, setValue, reset } = useForm();
+  const { register, handleSubmit, reset } = useForm();
 
   useEffect(() => {
     fetchContract();
@@ -97,7 +59,6 @@ export default function ContractEditPage() {
       const response = await contractsApi.get(params.id as string);
       setContract(response.data);
       
-      // Pre-fill form
       const c = response.data;
       reset({
         jobNickName: c.jobNickName,
@@ -111,7 +72,6 @@ export default function ContractEditPage() {
         clientInsurances: c.clientInsurancesArray || {},
       });
 
-      // Set current step based on completion
       const builderSteps = c.builderSteps || [];
       const incompleteIndex = steps.findIndex(s => {
         const step = builderSteps.find((bs: any) => bs.code === s.id);
@@ -119,7 +79,6 @@ export default function ContractEditPage() {
       });
       if (incompleteIndex > 0) setCurrentStep(incompleteIndex);
     } catch (error) {
-      console.error('Failed to fetch contract:', error);
       toast.error('Failed to load contract');
     } finally {
       setIsLoading(false);
@@ -128,10 +87,10 @@ export default function ContractEditPage() {
 
   const fetchHomeowners = async () => {
     try {
-      const response = await connectionsApi.searchHomeowners(searchQuery);
+      const response = await connectionsApi.searchHomeowners('');
       setHomeowners(response.data);
     } catch (error) {
-      console.error('Failed to fetch homeowners:', error);
+      console.error('Failed to fetch homeowners');
     }
   };
 
@@ -148,31 +107,23 @@ export default function ContractEditPage() {
             await contractsApi.setOwner(contract.id, { ownerId: parseInt(data.ownerId) });
           }
           if (data.siteAddress) {
-            await contractsApi.updateAddresses(contract.id, {
-              siteAddress: data.siteAddress,
-              ownerAddress: data.ownerAddress,
-              tradeAddress: data.tradeAddress,
-            });
+            await contractsApi.updateAddresses(contract.id, { siteAddress: data.siteAddress });
           }
           break;
-
         case 'jobDetails':
           await contractsApi.updateDetails(contract.id, {
             worksDescription: data.worksDescription,
             workExclusions: data.workExclusions,
           });
           break;
-
         case 'payments':
           await contractsApi.updatePayments(contract.id, {
             paymentType: data.paymentType,
             totalCostInc: data.totalCostInc,
             totalCostExc: data.totalCostExc || data.totalCostInc,
             totalTaxContent: data.totalTaxContent || 0,
-            payments: data.payments,
           });
           break;
-
         case 'siteAccess':
           await contractsApi.updatePeriod(contract.id, {
             startDate: data.startDate,
@@ -180,11 +131,7 @@ export default function ContractEditPage() {
             durationPeriod: data.durationPeriod,
             datesAreProvisional: data.datesAreProvisional,
           });
-          await contractsApi.updateAccess(contract.id, {
-            accessSchedules: data.accessSchedules,
-          });
           break;
-
         case 'documentsWarranties':
           await contractsApi.updateInsurances(contract.id, {
             tradeInsurancesArray: data.tradeInsurances,
@@ -193,19 +140,15 @@ export default function ContractEditPage() {
           break;
       }
 
-      // Mark step complete
       await contractsApi.updateStep(contract.id, stepId, 'complete');
-
-      toast.success('Saved!');
+      toast.success('Saved');
       fetchContract();
 
-      // Move to next step
       if (currentStep < steps.length - 1) {
         setCurrentStep(currentStep + 1);
       }
     } catch (error) {
-      console.error('Failed to save:', error);
-      toast.error('Failed to save changes');
+      toast.error('Failed to save');
     } finally {
       setIsSaving(false);
     }
@@ -216,10 +159,10 @@ export default function ContractEditPage() {
     setIsSaving(true);
     try {
       await contractsApi.submit(contract.id);
-      toast.success('Contract sent to customer!');
+      toast.success('Contract sent!');
       router.push(`/contracts/${contract.uuid}`);
     } catch (error) {
-      toast.error('Failed to submit contract');
+      toast.error('Failed to submit');
     } finally {
       setIsSaving(false);
     }
@@ -227,8 +170,8 @@ export default function ContractEditPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />
+      <div className="flex items-center justify-center min-h-[300px]">
+        <p className="text-stone-500">Loading...</p>
       </div>
     );
   }
@@ -239,22 +182,21 @@ export default function ContractEditPage() {
   const isLastStep = currentStep === steps.length - 1;
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-xl mx-auto">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-6">
         <button
           onClick={() => router.push(`/contracts/${contract.uuid}`)}
-          className="flex items-center gap-2 text-slate-400 hover:text-white mb-4"
+          className="flex items-center gap-1 text-sm text-stone-500 hover:text-stone-700 mb-2"
         >
           <ArrowLeftIcon className="w-4 h-4" />
-          Back to Contract
+          Back
         </button>
-        <h1 className="text-2xl font-bold text-white">{contract.jobNickName}</h1>
-        <p className="text-slate-400 mt-1">Complete each section to build your contract</p>
+        <h1 className="text-lg font-bold text-stone-900">{contract.jobNickName}</h1>
       </div>
 
-      {/* Progress Steps */}
-      <div className="flex items-center justify-between mb-8 overflow-x-auto pb-2">
+      {/* Steps */}
+      <div className="flex gap-1 mb-6">
         {steps.map((step, i) => {
           const isComplete = contract.builderSteps?.find(
             (bs: any) => bs.code === step.id && bs.status === 'complete'
@@ -265,180 +207,135 @@ export default function ContractEditPage() {
             <button
               key={step.id}
               onClick={() => setCurrentStep(i)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+              className={`flex-1 py-2 text-xs font-semibold rounded transition-colors ${
                 isCurrent
-                  ? 'bg-brand-500/10 text-brand-400'
+                  ? 'bg-amber-700 text-white'
                   : isComplete
-                  ? 'text-emerald-400'
-                  : 'text-slate-500 hover:text-slate-300'
+                  ? 'bg-green-100 text-green-800'
+                  : 'bg-stone-200 text-stone-600 hover:bg-stone-300'
               }`}
             >
-              {isComplete ? (
-                <CheckIcon className="w-5 h-5" />
-              ) : (
-                <step.icon className="w-5 h-5" />
-              )}
-              <span className="hidden sm:inline">{step.label}</span>
+              {step.label}
+              {isComplete && !isCurrent && <CheckIcon className="w-3 h-3 inline ml-1" />}
             </button>
           );
         })}
       </div>
 
-      {/* Step Content */}
-      <motion.div
-        key={currentStep}
-        initial={{ opacity: 0, x: 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        className="card"
-      >
+      {/* Form */}
+      <div className="card">
         <form onSubmit={handleSubmit(saveStep)}>
-          {/* Step: Who & Where */}
+          {/* Customer */}
           {currentStepData.id === 'whoWhere' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Customer</h2>
-                <div className="space-y-4">
-                  <div>
-                    <label className="label">Select Customer</label>
-                    <select
-                      className="input"
-                      {...register('ownerId')}
-                      defaultValue={contract.owner?.id}
-                    >
-                      <option value="">Select a customer...</option>
-                      {homeowners.map((hw) => (
-                        <option key={hw.id} value={hw.id}>
-                          {hw.user.firstName} {hw.user.lastName} ({hw.user.email})
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-sm text-slate-500 mt-2">
-                      Or invite a new customer from the Connections page
-                    </p>
-                  </div>
-                </div>
+                <label className="label">Customer</label>
+                <select className="input" {...register('ownerId')} defaultValue={contract.owner?.id}>
+                  <option value="">Select customer...</option>
+                  {homeowners.map((hw) => (
+                    <option key={hw.id} value={hw.id}>
+                      {hw.user.firstName} {hw.user.lastName} ({hw.user.email})
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Site Address</h2>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="label">Address Line 1</label>
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="123 Main Street"
-                      {...register('siteAddress.addressLine1')}
-                      defaultValue={contract.siteAddress?.addressLine1}
-                    />
-                  </div>
-                  <div>
-                    <label className="label">Address Line 2</label>
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="Flat 2"
-                      {...register('siteAddress.addressLine2')}
-                      defaultValue={contract.siteAddress?.addressLine2}
-                    />
-                  </div>
-                  <div>
-                    <label className="label">Town/City</label>
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="London"
-                      {...register('siteAddress.addressTown')}
-                      defaultValue={contract.siteAddress?.addressTown}
-                    />
-                  </div>
-                  <div>
-                    <label className="label">Postcode</label>
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="SW1A 1AA"
-                      {...register('siteAddress.addressPostcode')}
-                      defaultValue={contract.siteAddress?.addressPostcode}
-                    />
-                  </div>
+              <div className="border-t border-stone-200 pt-4">
+                <p className="label">Site Address</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Address line 1"
+                    {...register('siteAddress.addressLine1')}
+                    defaultValue={contract.siteAddress?.addressLine1}
+                  />
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Address line 2"
+                    {...register('siteAddress.addressLine2')}
+                    defaultValue={contract.siteAddress?.addressLine2}
+                  />
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Town/City"
+                    {...register('siteAddress.addressTown')}
+                    defaultValue={contract.siteAddress?.addressTown}
+                  />
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="Postcode"
+                    {...register('siteAddress.addressPostcode')}
+                    defaultValue={contract.siteAddress?.addressPostcode}
+                  />
                 </div>
               </div>
             </div>
           )}
 
-          {/* Step: Job Details */}
+          {/* Work */}
           {currentStepData.id === 'jobDetails' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Work Description</h2>
+                <label className="label">Work Description</label>
                 <textarea
-                  rows={8}
+                  rows={5}
                   className="input resize-none"
-                  placeholder="Describe the work to be carried out..."
+                  placeholder="Describe the work..."
                   {...register('worksDescription')}
                   defaultValue={contract.worksDescription}
                 />
-                <p className="text-sm text-slate-500 mt-2">
-                  Be as detailed as possible about the scope of work
-                </p>
               </div>
-
               <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Exclusions</h2>
-                <p className="text-sm text-slate-400 mb-4">
-                  What is NOT included in this contract?
-                </p>
+                <label className="label">Exclusions <span className="text-stone-400 font-normal">(optional)</span></label>
                 <textarea
-                  rows={4}
+                  rows={3}
                   className="input resize-none"
-                  placeholder="List any work that is explicitly excluded..."
+                  placeholder="What's NOT included..."
                   {...register('workExclusions')}
                 />
               </div>
             </div>
           )}
 
-          {/* Step: Payments */}
+          {/* Payment */}
           {currentStepData.id === 'payments' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Total Contract Value</h2>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="label">Total (inc. VAT)</label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">£</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        className="input pl-8"
-                        placeholder="0.00"
-                        {...register('totalCostInc')}
-                        defaultValue={contract.totalCostInc}
-                      />
-                    </div>
-                  </div>
+                <label className="label">Total (inc. VAT)</label>
+                <div className="relative max-w-xs">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 font-semibold">£</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    className="input pl-7"
+                    placeholder="0.00"
+                    {...register('totalCostInc')}
+                    defaultValue={contract.totalCostInc}
+                  />
                 </div>
               </div>
 
-              <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Payment Terms</h2>
-                <div className="space-y-3">
+              <div className="border-t border-stone-200 pt-4">
+                <label className="label">Payment Terms</label>
+                <div className="space-y-2">
                   {[
                     { value: '1', label: 'Full Payment in Advance' },
                     { value: '2', label: 'Upon Completion' },
                     { value: '3', label: 'Milestone Payments' },
                   ].map((option) => (
-                    <label key={option.value} className="flex items-center gap-3 p-4 rounded-lg bg-slate-800/30 border border-slate-700/30 cursor-pointer hover:bg-slate-800/50">
+                    <label key={option.value} className="flex items-center gap-3 p-3 rounded border border-stone-200 cursor-pointer hover:bg-stone-50">
                       <input
                         type="radio"
                         value={option.value}
-                        className="w-4 h-4 text-brand-500 border-slate-600 bg-slate-800 focus:ring-brand-500"
+                        className="text-amber-700 focus:ring-amber-600"
                         {...register('paymentType')}
                         defaultChecked={contract.paymentType === option.value}
                       />
-                      <span className="text-white">{option.label}</span>
+                      <span className="text-sm text-stone-700">{option.label}</span>
                     </label>
                   ))}
                 </div>
@@ -446,103 +343,88 @@ export default function ContractEditPage() {
             </div>
           )}
 
-          {/* Step: Schedule */}
+          {/* Schedule */}
           {currentStepData.id === 'siteAccess' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Contract Dates</h2>
-                <div className="grid sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="label">Start Date</label>
-                    <input
-                      type="date"
-                      className="input"
-                      {...register('startDate')}
-                      defaultValue={contract.startDate?.split('T')[0]}
-                    />
-                  </div>
-                  <div>
-                    <label className="label">Duration</label>
-                    <input
-                      type="number"
-                      min="1"
-                      className="input"
-                      placeholder="4"
-                      {...register('durationInterval')}
-                      defaultValue={contract.durationInterval}
-                    />
-                  </div>
-                  <div>
-                    <label className="label">Period</label>
-                    <select
-                      className="input"
-                      {...register('durationPeriod')}
-                      defaultValue={contract.durationPeriod || 'weeks'}
-                    >
-                      <option value="days">Days</option>
-                      <option value="weeks">Weeks</option>
-                      <option value="months">Months</option>
-                    </select>
-                  </div>
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="label">Start Date</label>
+                  <input
+                    type="date"
+                    className="input"
+                    {...register('startDate')}
+                    defaultValue={contract.startDate?.split('T')[0]}
+                  />
+                </div>
+                <div>
+                  <label className="label">Duration</label>
+                  <input
+                    type="number"
+                    min="1"
+                    className="input"
+                    placeholder="4"
+                    {...register('durationInterval')}
+                    defaultValue={contract.durationInterval}
+                  />
+                </div>
+                <div>
+                  <label className="label">Period</label>
+                  <select className="input" {...register('durationPeriod')} defaultValue={contract.durationPeriod || 'weeks'}>
+                    <option value="days">Days</option>
+                    <option value="weeks">Weeks</option>
+                    <option value="months">Months</option>
+                  </select>
                 </div>
               </div>
 
-              <div>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-brand-500 focus:ring-brand-500"
-                    {...register('datesAreProvisional')}
-                  />
-                  <span className="text-slate-300">Dates are provisional and subject to confirmation</span>
-                </label>
-              </div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="rounded border-stone-300 text-amber-700 focus:ring-amber-600"
+                  {...register('datesAreProvisional')}
+                />
+                <span className="text-sm text-stone-600">Dates are provisional</span>
+              </label>
             </div>
           )}
 
-          {/* Step: Insurance */}
+          {/* Insurance */}
           {currentStepData.id === 'documentsWarranties' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Trade Insurance</h2>
-                <p className="text-sm text-slate-400 mb-4">
-                  Select the insurance policies you hold
-                </p>
-                <div className="space-y-3">
+                <label className="label">Your Insurance</label>
+                <div className="space-y-2">
                   {[
-                    { id: 'professionalIndemnity', label: 'Professional Indemnity Insurance' },
-                    { id: 'publicLiability', label: 'Public Liability Insurance' },
-                    { id: 'allRisksCover', label: 'All Risks Cover for the Works' },
-                  ].map((insurance) => (
-                    <label key={insurance.id} className="flex items-center gap-3 p-4 rounded-lg bg-slate-800/30 border border-slate-700/30 cursor-pointer hover:bg-slate-800/50">
+                    { id: 'professionalIndemnity', label: 'Professional Indemnity' },
+                    { id: 'publicLiability', label: 'Public Liability' },
+                    { id: 'allRisksCover', label: 'All Risks Cover' },
+                  ].map((ins) => (
+                    <label key={ins.id} className="flex items-center gap-3 p-3 rounded border border-stone-200 cursor-pointer hover:bg-stone-50">
                       <input
                         type="checkbox"
-                        className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-brand-500 focus:ring-brand-500"
-                        {...register(`tradeInsurances.${insurance.id}`)}
+                        className="rounded border-stone-300 text-amber-700 focus:ring-amber-600"
+                        {...register(`tradeInsurances.${ins.id}`)}
                       />
-                      <span className="text-white">{insurance.label}</span>
+                      <span className="text-sm text-stone-700">{ins.label}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
-              <div>
-                <h2 className="text-lg font-semibold text-white mb-4">Client Insurance Requirements</h2>
-                <p className="text-sm text-slate-400 mb-4">
-                  Select what insurance the client should maintain
-                </p>
-                <div className="space-y-3">
+              <div className="border-t border-stone-200 pt-4">
+                <label className="label">Client Insurance</label>
+                <div className="space-y-2">
                   {[
-                    { id: 'insuranceOfExistingStructure', label: 'Insurance of the Existing Structure' },
-                    { id: 'allRisksCover', label: 'All Risks Cover for the Works' },
-                  ].map((insurance) => (
-                    <label key={insurance.id} className="flex items-center gap-3 p-4 rounded-lg bg-slate-800/30 border border-slate-700/30 cursor-pointer hover:bg-slate-800/50">
+                    { id: 'insuranceOfExistingStructure', label: 'Insurance of Existing Structure' },
+                    { id: 'allRisksCover', label: 'All Risks Cover' },
+                  ].map((ins) => (
+                    <label key={ins.id} className="flex items-center gap-3 p-3 rounded border border-stone-200 cursor-pointer hover:bg-stone-50">
                       <input
                         type="checkbox"
-                        className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-brand-500 focus:ring-brand-500"
-                        {...register(`clientInsurances.${insurance.id}`)}
+                        className="rounded border-stone-300 text-amber-700 focus:ring-amber-600"
+                        {...register(`clientInsurances.${ins.id}`)}
                       />
-                      <span className="text-white">{insurance.label}</span>
+                      <span className="text-sm text-stone-700">{ins.label}</span>
                     </label>
                   ))}
                 </div>
@@ -551,7 +433,7 @@ export default function ContractEditPage() {
           )}
 
           {/* Navigation */}
-          <div className="flex items-center justify-between mt-8 pt-6 border-t border-slate-800">
+          <div className="flex items-center justify-between mt-6 pt-4 border-t border-stone-200">
             <button
               type="button"
               onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
@@ -559,42 +441,22 @@ export default function ContractEditPage() {
               className="btn-secondary"
             >
               <ArrowLeftIcon className="w-4 h-4" />
-              Previous
+              Back
             </button>
 
-            <div className="flex gap-3">
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="btn-secondary"
-              >
-                {isSaving ? 'Saving...' : 'Save'}
+            {isLastStep ? (
+              <button type="button" onClick={handleSubmitContract} disabled={isSaving} className="btn-primary">
+                {isSaving ? 'Sending...' : 'Submit to Customer'}
               </button>
-
-              {isLastStep ? (
-                <button
-                  type="button"
-                  onClick={handleSubmitContract}
-                  disabled={isSaving}
-                  className="btn-primary"
-                >
-                  Submit to Customer
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="btn-primary"
-                >
-                  Save & Continue
-                  <ArrowRightIcon className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            ) : (
+              <button type="submit" disabled={isSaving} className="btn-primary">
+                {isSaving ? 'Saving...' : 'Continue'}
+                <ArrowRightIcon className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </form>
-      </motion.div>
+      </div>
     </div>
   );
 }
-

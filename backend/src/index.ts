@@ -17,6 +17,14 @@ import notificationRoutes from './routes/notifications.js';
 import transactionRoutes from './routes/transactions.js';
 import uploadRoutes from './routes/uploads.js';
 import templateRoutes from './routes/templates.js';
+import publicRoutes from './routes/public.js';
+
+// Admin routes
+import adminRoutes from './routes/admin/index.js';
+import adminBlogRoutes from './routes/admin/blog.js';
+import adminPagesRoutes from './routes/admin/pages.js';
+import adminSocialRoutes from './routes/admin/social.js';
+import adminSettingsRoutes from './routes/admin/settings.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -49,6 +57,14 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/templates', templateRoutes);
+app.use('/api/public', publicRoutes);
+
+// Admin Routes
+app.use('/api/admin', adminRoutes);
+app.use('/api/admin/blog', adminBlogRoutes);
+app.use('/api/admin/pages', adminPagesRoutes);
+app.use('/api/admin/social', adminSocialRoutes);
+app.use('/api/admin/settings', adminSettingsRoutes);
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
