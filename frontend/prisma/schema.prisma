@@ -1,0 +1,985 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USER & AUTHENTICATION
+// ============================================
+
+model User {
+  id                        Int       @id @default(autoincrement())
+  uuid                      String    @unique @default(uuid()) @db.Uuid
+  email                     String    @unique @db.VarChar(180)
+  password                  String
+  firstName                 String    @db.VarChar(50)
+  lastName                  String    @db.VarChar(50)
+  phoneNo                   String?   @db.VarChar(20)
+  dob                       DateTime? @db.Date
+  roles                     Json      @default("[\"ROLE_CLIENT\"]")
+  profileImage              String?   @db.VarChar(255)
+  isVerified                Boolean   @default(false)
+  isActive                  Boolean   @default(true)
+  isDeleted                 Boolean   @default(false)
+  isDraft                   Boolean   @default(false)
+  googleId                  String?   @db.VarChar(255)
+  facebookId                String?   @db.VarChar(255)
+  googleAuthenticatorSecret String?
+  stripeCustomerId          String?   @db.VarChar(255)
+  stripeEntitlements        Json?
+  referralCode              String?   @unique @db.VarChar(255)
+  notificationSettings      Json?
+  hasInsurance              Boolean   @default(false)
+  insuranceRenewalDate      DateTime?
+  kingsbridgeConsentGiven   Boolean   @default(false)
+  totalToken                Int       @default(0)
+  talkjsId                  String?   @db.VarChar(255)
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  // Relations
+  trade                Trade?
+  owner                Owner?
+  signatures           Signature[]
+  notifications        Notification[]       @relation("NotificationRecipient")
+  sentNotifications    Notification[]       @relation("NotificationSender")
+  transactions         Transaction[]
+  subscriptions        Subscription[]
+  referralsGiven       Referral[]           @relation("Referrer")
+  referralsReceived    Referral[]           @relation("Referred")
+  invitesSent          Invite[]
+  connectionsOriginated UserConnection[]    @relation("ConnectionOriginator")
+  connectionsReceived  UserConnection[]     @relation("ConnectionRecipient")
+  classifieds          Classified[]
+  classifiedQuotes     ClassifiedQuote[]
+  defectsAdded         Defect[]
+  changeRequestsAdded  ChangeRequest[]      @relation("ChangeRequestAdder")
+  changeRequestsRejected ChangeRequest[]    @relation("ChangeRequestRejecter")
+  terminationNotices   TerminationNotice[]
+  workDescriptionTemplates WorkDescriptionTemplate[]
+  exclusionTemplates   ExclusionTemplate[]
+  warrantyTemplates    WarrantyTemplate[]
+  contacts             Contact[]
+  pushNotifications    PushNotification[]
+  classifiedInterests  ClassifiedInterest[]
+  jobsCreated          Job[]                @relation("JobCreator")
+
+  @@map("users")
+}
+
+model Trade {
+  id                     Int       @id @default(autoincrement())
+  uuid                   String    @unique @default(uuid()) @db.Uuid
+  userId                 Int       @unique
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName            String?   @db.VarChar(255)
+  companyUTR             String?   @db.VarChar(255)
+  vatNumber              String?   @db.VarChar(255)
+  tradeName              String?   @db.VarChar(255)
+  cisRegNo               String?   @db.VarChar(255)
+  contractLogo           String?   @db.VarChar(255)
+  advertisingDescription String?   @db.Text
+  advertisingLogo        String?   @db.VarChar(255)
+  otherSkills            String?   @db.VarChar(255)
+  isActive               Boolean   @default(true)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  // Relations
+  jobs                   Job[]
+  subcontracts           Subcontract[]
+  addresses              Address[]
+  documents              Document[]  @relation("TradeDocuments")
+  warranties             Warranty[]
+  business               Business?
+
+  @@map("trades")
+}
+
+model Owner {
+  id             Int       @id @default(autoincrement())
+  uuid           String    @unique @default(uuid()) @db.Uuid
+  userId         Int       @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactTitle   String?   @db.VarChar(32)
+  contactName    String?   @db.VarChar(64)
+  contactSurname String?   @db.VarChar(64)
+  contactEmail   String?   @db.VarChar(100)
+  companyName    String?   @db.VarChar(255)
+  companyUTR     String?   @db.VarChar(255)
+  tradeDetail    String?   @db.VarChar(255)
+  compRegNo      String?   @db.VarChar(32)
+  cisRegNo       String?   @db.VarChar(32)
+  vatNumber      String?   @db.VarChar(255)
+  ninoNumber     String?   @db.VarChar(255)
+  businessName   String?   @db.VarChar(255)
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  jobs           Job[]
+  addresses      Address[]
+  documents      Document[] @relation("OwnerDocuments")
+
+  @@map("owners")
+}
+
+model Business {
+  id                  Int       @id @default(autoincrement())
+  uuid                String    @unique @default(uuid()) @db.Uuid
+  tradeId             Int       @unique
+  trade               Trade     @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  compType            String?   @db.VarChar(64)
+  compName            String?   @db.VarChar(255)
+  tradeName           String?   @db.VarChar(255)
+  compRegNo           String?   @db.VarChar(32)
+  cisRegNo            String?   @db.VarChar(32)
+  vatNumber           String?   @db.VarChar(255)
+  companyUTR          String?   @db.VarChar(255)
+  ninoNumber          String?   @db.VarChar(255)
+  registeredAddressId Int?
+  registeredAddress   Address?  @relation(fields: [registeredAddressId], references: [id])
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@map("businesses")
+}
+
+// ============================================
+// CONTRACTS & JOBS
+// ============================================
+
+enum ContractStatus {
+  JOB_DRAFT
+  CONTRACT_REQUESTED
+  FROM_QUOTE
+  JOB_FOR_ACCEPTANCE
+  JOB_ACCEPTED
+  JOB_REJECTED
+  CONTRACT_CLIENT_SIGNED
+  CONTRACT_TRADE_SIGNED
+  CONTRACT_BOTH_SIGNED
+  CONTRACT_TRADE_MARKED_COMPLETE
+  JOB_COMPLETE
+  JOB_COMPLETE_POST_DEFECTS
+  CONTRACT_TERMINATION_NOTICE
+  CONTRACT_TERMINATED
+  CONTRACT_CANCEL
+  CONTRACT_OVERRUN
+  JOB_ARCHIVED
+}
+
+enum ContractType {
+  ENGLAND_WALES_DOMESTIC
+  SCOTLAND_DOMESTIC
+}
+
+model Job {
+  id                         Int            @id @default(autoincrement())
+  uuid                       String         @unique @default(uuid()) @db.Uuid
+  jobNickName                String         @db.VarChar(255)
+  status                     ContractStatus @default(JOB_DRAFT)
+  contractType               ContractType   @default(ENGLAND_WALES_DOMESTIC)
+  
+  // Parties
+  ownerId                    Int?
+  owner                      Owner?         @relation(fields: [ownerId], references: [id])
+  tradeId                    Int
+  trade                      Trade          @relation(fields: [tradeId], references: [id])
+  
+  // Addresses (snapshots)
+  ownerAddressId             Int?
+  ownerAddress               ContractAddress? @relation("OwnerAddress", fields: [ownerAddressId], references: [id])
+  tradeAddressId             Int?
+  tradeAddress               ContractAddress? @relation("TradeAddress", fields: [tradeAddressId], references: [id])
+  siteAddressId              Int?
+  siteAddress                ContractAddress? @relation("SiteAddress", fields: [siteAddressId], references: [id])
+  
+  // Work Description
+  worksDescription           String?        @db.Text
+  workDescriptionArray       Json?
+  workDescriptionExcludes    String?        @db.Text
+  
+  // Dates
+  startDate                  DateTime?      @db.Date
+  completionDate             DateTime?      @db.Date
+  durationInterval           Int?
+  durationPeriod             String?        @db.VarChar(20)
+  datesAreProvisional        Boolean        @default(false)
+  datesAreEstimates          Boolean        @default(false)
+  extensionDays              Int            @default(0)
+  actualCompletionDate       DateTime?
+  completionNote             String?        @db.Text
+  startDateConfirmedCustomer DateTime?
+  startDateConfirmedTrade    DateTime?
+  
+  // Costs
+  totalCostInc               Decimal        @default(0) @db.Decimal(22, 2)
+  totalCostExc               Decimal        @default(0) @db.Decimal(22, 2)
+  totalTaxContent            Decimal        @default(0) @db.Decimal(22, 2)
+  paymentType                String?        @db.VarChar(50)
+  
+  // Documents & Media
+  documents                  Json?
+  images                     Json?
+  
+  // Insurance
+  tradeInsurancesArray       Json?
+  clientInsurancesArray      Json?
+  
+  // Signatures
+  ownerSignedOn              DateTime?      @db.Date
+  tradeSignedOn              DateTime?      @db.Date
+  contractSignedOn           DateTime?      @db.Date
+  tradeSignatureId           Int?
+  tradeSignature             Signature?     @relation("TradeSignature", fields: [tradeSignatureId], references: [id])
+  ownerSignatureId           Int?
+  ownerSignature             Signature?     @relation("OwnerSignature", fields: [ownerSignatureId], references: [id])
+  
+  // Contract Version
+  latestContractVersion      String?
+  latestContractVersionHtml  String?        @db.Text
+  latestContractVersionFields Json?
+  
+  // Flags
+  provideGuaranteesToCustomer Boolean       @default(false)
+  addOtherDocs               Boolean        @default(false)
+  isArchived                 Boolean        @default(false)
+  isDeleted                  Boolean        @default(false)
+  isActive                   Boolean        @default(true)
+  isTradeAsOwner             Boolean        @default(false)
+  
+  // Rejection
+  rejectionData              Json?
+  
+  // Location
+  postcode                   String?        @db.VarChar(16)
+  latitude                   Decimal?       @db.Decimal(10, 6)
+  longitude                  Decimal?       @db.Decimal(10, 6)
+  
+  // Creator
+  createdById                Int?
+  createdBy                  User?          @relation("JobCreator", fields: [createdById], references: [id])
+  
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+
+  // Relations
+  payments                   Payment[]
+  changeRequests             ChangeRequest[]
+  terminationNotices         TerminationNotice[]
+  defects                    Defect[]
+  warranties                 JobWarranty[]
+  workExclusions             WorkExclusion[]
+  accessSchedules            AccessSchedule[]
+  subcontracts               Subcontract[]
+  priceBreakdowns            PriceBreakdown[]
+  jobMedia                   JobMedia[]
+  jobCategories              JobCategory[]
+  signatures                 Signature[]
+  notifications              Notification[]
+  transactions               Transaction[]
+  invites                    Invite[]
+  conversation               Conversation?
+  builderSteps               JobBuilderStep[]
+  labour                     Labour?
+
+  @@map("jobs")
+}
+
+model ContractAddress {
+  id              Int       @id @default(autoincrement())
+  uuid            String    @unique @default(uuid()) @db.Uuid
+  addressId       Int?
+  sourceAddress   Address?  @relation(fields: [addressId], references: [id])
+  jobId           Int?
+  type            String    @db.VarChar(128) // owner, trade, site
+  addressLine1    String?   @db.VarChar(128)
+  addressLine2    String?   @db.VarChar(128)
+  addressLine3    String?   @db.VarChar(128)
+  addressTown     String?   @db.VarChar(128)
+  addressState    String?   @db.VarChar(128)
+  addressCountry  String?   @db.VarChar(128)
+  addressPostcode String?   @db.VarChar(16)
+  latitude        String?   @db.VarChar(64)
+  longitude       String?   @db.VarChar(64)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Reverse relations
+  jobsAsOwnerAddress Job[]   @relation("OwnerAddress")
+  jobsAsTradeAddress Job[]   @relation("TradeAddress")
+  jobsAsSiteAddress  Job[]   @relation("SiteAddress")
+
+  @@map("contract_addresses")
+}
+
+model Payment {
+  id            Int       @id @default(autoincrement())
+  uuid          String    @unique @default(uuid()) @db.Uuid
+  jobId         Int
+  job           Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  subcontractId Int?
+  subcontract   Subcontract? @relation(fields: [subcontractId], references: [id])
+  paymentType   String?   @db.VarChar(64)
+  description   String?
+  costInc       Decimal   @default(0) @db.Decimal(20, 2)
+  costExc       Decimal   @default(0) @db.Decimal(20, 2)
+  taxContent    Decimal   @default(0) @db.Decimal(8, 2)
+  dateDue       DateTime? @db.Date
+  datePaid      DateTime? @db.Date
+  dateSettled   DateTime? @db.Date
+  isDue         Boolean   @default(false)
+  isRequested   Boolean   @default(false)
+  isPaid        Boolean   @default(false)
+  isSettled     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("payments")
+}
+
+model ChangeRequest {
+  id             Int       @id @default(autoincrement())
+  jobId          Int
+  job            Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  addedById      Int
+  addedBy        User      @relation("ChangeRequestAdder", fields: [addedById], references: [id])
+  rejectedById   Int?
+  rejectedBy     User?     @relation("ChangeRequestRejecter", fields: [rejectedById], references: [id])
+  changeAction   Int       // 1=add work, 2=change dates, 3=cancel, 4=omit work, 5=completion, 6=terminate, 7=breach
+  descClientIni  String?   @db.Text
+  descTrade      String?   @db.Text
+  descReject     String?   @db.Text
+  price          String?   @db.VarChar(255)
+  upfrontPrice   String?   @db.VarChar(255)
+  commDate       DateTime?
+  completionDate DateTime?
+  status         String    @default("cr_pending_approval") @db.VarChar(255)
+  isCompleted    Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("change_requests")
+}
+
+model TerminationNotice {
+  id            Int       @id @default(autoincrement())
+  jobId         Int
+  job           Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  triggeredById Int
+  triggeredBy   User      @relation(fields: [triggeredById], references: [id])
+  sentAt        DateTime  @default(now())
+  confirmedAt   DateTime?
+  description   String?   @db.VarChar(255)
+  status        String    @default("sent") @db.VarChar(255) // sent, cancelled, confirmed
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("termination_notices")
+}
+
+model Warranty {
+  id          Int       @id @default(autoincrement())
+  uuid        String    @unique @default(uuid()) @db.Uuid
+  tradeId     Int
+  trade       Trade     @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  description String?   @db.VarChar(255)
+  conditions  Json?
+  fileName    String?   @db.VarChar(255)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("warranties")
+}
+
+model JobWarranty {
+  id          Int       @id @default(autoincrement())
+  jobId       Int
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  description String?   @db.VarChar(255)
+  conditions  Json?
+  fileName    String?   @db.VarChar(255)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("job_warranties")
+}
+
+model WorkExclusion {
+  id          Int       @id @default(autoincrement())
+  jobId       Int
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  description String?   @db.Text
+  isTemplate  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("work_exclusions")
+}
+
+model AccessSchedule {
+  id               Int       @id @default(autoincrement())
+  uuid             String    @unique @default(uuid()) @db.Uuid
+  jobId            Int
+  job              Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  fromTime         String?   @db.VarChar(10)
+  toTime           String?   @db.VarChar(10)
+  days             Json?     // Array of day names
+  isIncluded       Boolean   @default(true)
+  specificDate     DateTime? @db.Date
+  datesAreEstimates Boolean  @default(false)
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("access_schedules")
+}
+
+// ============================================
+// DEFECTS
+// ============================================
+
+enum DefectStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  RESOLVED
+  COMPLETE
+  UNRESOLVED
+}
+
+model Defect {
+  id         Int          @id @default(autoincrement())
+  uuid       String       @unique @default(uuid()) @db.Uuid
+  jobId      Int
+  job        Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  addedById  Int
+  addedBy    User         @relation(fields: [addedById], references: [id])
+  status     DefectStatus @default(PENDING)
+  note       String?      @db.Text
+  images     Json?
+  repOfId    Int?         // Parent defect for replies
+  repOf      Defect?      @relation("DefectReplies", fields: [repOfId], references: [id])
+  replies    Defect[]     @relation("DefectReplies")
+  noticedAt  DateTime     @default(now())
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@map("defects")
+}
+
+// ============================================
+// CLASSIFIEDS / JOB BOARD
+// ============================================
+
+model Classified {
+  id          Int       @id @default(autoincrement())
+  uuid        String    @unique @default(uuid()) @db.Uuid
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String    @db.VarChar(255)
+  type        String?   @db.VarChar(255)
+  details     String?   @db.Text
+  budget      String?   @db.VarChar(255)
+  timeline    String?   @db.VarChar(255)
+  status      String    @default("active") @db.VarChar(255)
+  address     Json?
+  images      Json?
+  documents   Json?
+  gptSummary  Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  quotes      ClassifiedQuote[]
+  interests   ClassifiedInterest[]
+
+  @@map("classifieds")
+}
+
+model ClassifiedQuote {
+  id           Int        @id @default(autoincrement())
+  uuid         String     @unique @default(uuid()) @db.Uuid
+  classifiedId Int
+  classified   Classified @relation(fields: [classifiedId], references: [id], onDelete: Cascade)
+  userId       Int
+  user         User       @relation(fields: [userId], references: [id])
+  quote        Json?
+  status       String     @default("pending") @db.VarChar(255)
+  talkjsId     String?    @db.VarChar(255)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@map("classified_quotes")
+}
+
+model ClassifiedInterest {
+  id           Int        @id @default(autoincrement())
+  classifiedId Int
+  classified   Classified @relation(fields: [classifiedId], references: [id], onDelete: Cascade)
+  userId       Int
+  user         User       @relation(fields: [userId], references: [id])
+  talkjsId     String?    @db.VarChar(255)
+  createdAt    DateTime   @default(now())
+
+  @@unique([classifiedId, userId])
+  @@map("classified_interests")
+}
+
+// ============================================
+// CONNECTIONS & INVITATIONS
+// ============================================
+
+model UserConnection {
+  id           Int       @id @default(autoincrement())
+  originatorId Int
+  originator   User      @relation("ConnectionOriginator", fields: [originatorId], references: [id])
+  recipientId  Int
+  recipient    User      @relation("ConnectionRecipient", fields: [recipientId], references: [id])
+  status       String    @default("pending") @db.VarChar(255) // pending, connected, rejected
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  invites      Invite[]
+
+  @@unique([originatorId, recipientId])
+  @@map("user_connections")
+}
+
+model Invite {
+  id           Int             @id @default(autoincrement())
+  uuid         String          @unique @default(uuid()) @db.Uuid
+  email        String          @db.VarChar(255)
+  inviterId    Int
+  inviter      User            @relation(fields: [inviterId], references: [id])
+  connectionId Int?
+  connection   UserConnection? @relation(fields: [connectionId], references: [id])
+  jobId        Int?
+  job          Job?            @relation(fields: [jobId], references: [id])
+  code         String          @unique @db.VarChar(255)
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  rejectedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@map("invites")
+}
+
+// ============================================
+// SIGNATURES
+// ============================================
+
+model Signature {
+  id          Int       @id @default(autoincrement())
+  uuid        String    @unique @default(uuid()) @db.Uuid
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id])
+  jobId       Int
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  imageUrl    String?   @db.VarChar(255)
+  signature   String?   @db.Text
+  title       String?   @db.VarChar(255)
+  printedName String?   @db.VarChar(255)
+  signedAt    DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Reverse relations
+  jobsAsTradeSignature Job[] @relation("TradeSignature")
+  jobsAsOwnerSignature Job[] @relation("OwnerSignature")
+
+  @@map("signatures")
+}
+
+// ============================================
+// TRANSACTIONS & SUBSCRIPTIONS
+// ============================================
+
+model Transaction {
+  id                  Int       @id @default(autoincrement())
+  uuid                String    @unique @default(uuid()) @db.Uuid
+  userId              Int
+  user                User      @relation(fields: [userId], references: [id])
+  jobId               Int?
+  job                 Job?      @relation(fields: [jobId], references: [id])
+  token               Int       @default(0)
+  amount              Decimal   @default(0) @db.Decimal(10, 2)
+  status              Int       @default(0)
+  action              String?   @db.VarChar(255)
+  description         String?   @db.VarChar(255)
+  transactionNo       String?   @db.VarChar(255)
+  paymentGateway      String?   @db.VarChar(255)
+  transactionResponse String?   @db.Text
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@map("transactions")
+}
+
+model Subscription {
+  id                 Int       @id @default(autoincrement())
+  userId             Int
+  user               User      @relation(fields: [userId], references: [id])
+  name               String    @db.VarChar(255)
+  stripeId           String?   @db.VarChar(255)
+  status             String    @default("active") @db.VarChar(255)
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@map("subscriptions")
+}
+
+model Referral {
+  id          Int       @id @default(autoincrement())
+  referrerId  Int
+  referrer    User      @relation("Referrer", fields: [referrerId], references: [id])
+  userId      Int
+  user        User      @relation("Referred", fields: [userId], references: [id])
+  description String?   @db.Text
+  createdAt   DateTime  @default(now())
+
+  @@map("referrals")
+}
+
+// ============================================
+// ADDRESSES
+// ============================================
+
+model Address {
+  id              Int       @id @default(autoincrement())
+  uuid            String    @unique @default(uuid()) @db.Uuid
+  ownerId         Int?
+  owner           Owner?    @relation(fields: [ownerId], references: [id])
+  tradeId         Int?
+  trade           Trade?    @relation(fields: [tradeId], references: [id])
+  addressLine1    String?   @db.VarChar(128)
+  addressLine2    String?   @db.VarChar(128)
+  addressLine3    String?   @db.VarChar(128)
+  addressTown     String?   @db.VarChar(128)
+  addressState    String?   @db.VarChar(128)
+  addressCountry  String?   @db.VarChar(128)
+  addressPostcode String?   @db.VarChar(16)
+  latitude        String?   @db.VarChar(64)
+  longitude       String?   @db.VarChar(64)
+  isPrimary       Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  businesses         Business[]
+  contractAddresses  ContractAddress[]
+
+  @@map("addresses")
+}
+
+// ============================================
+// NOTIFICATIONS
+// ============================================
+
+model Notification {
+  id               Int       @id @default(autoincrement())
+  uuid             String    @unique @default(uuid()) @db.Uuid
+  type             String    @db.VarChar(255)
+  description      String?   @db.Text
+  link             String?   @db.Text
+  actionedById     Int?
+  actionedBy       User?     @relation("NotificationSender", fields: [actionedById], references: [id])
+  actionedToId     Int
+  actionedTo       User      @relation("NotificationRecipient", fields: [actionedToId], references: [id])
+  jobId            Int?
+  job              Job?      @relation(fields: [jobId], references: [id])
+  markAsRead       Boolean   @default(false)
+  sentAt           DateTime  @default(now())
+  sendAfter        DateTime?
+  mailchimpMessageId String? @db.VarChar(255)
+  enableFollowUps  Boolean   @default(false)
+  sentFollowUps    Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("notifications")
+}
+
+model PushNotification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  deviceId  String   @db.Text
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("push_notifications")
+}
+
+// ============================================
+// SKILLS & CATEGORIES
+// ============================================
+
+model Skill {
+  id         Int       @id @default(autoincrement())
+  skillName  String    @unique @db.VarChar(255)
+  createdAt  DateTime  @default(now())
+
+  jobCategories JobCategory[]
+
+  @@map("skills")
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(255)
+  createdAt DateTime @default(now())
+
+  @@map("categories")
+}
+
+model JobCategory {
+  id      Int   @id @default(autoincrement())
+  jobId   Int
+  job     Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skillId Int
+  skill   Skill @relation(fields: [skillId], references: [id])
+
+  @@unique([jobId, skillId])
+  @@map("job_categories")
+}
+
+// ============================================
+// SUBCONTRACTS
+// ============================================
+
+model Subcontract {
+  id                     Int       @id @default(autoincrement())
+  uuid                   String    @unique @default(uuid()) @db.Uuid
+  jobId                  Int
+  job                    Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  subcontractorId        Int
+  subcontractor          Trade     @relation(fields: [subcontractorId], references: [id])
+  worksDescription       String?   @db.VarChar(255)
+  startDate              DateTime? @db.Date
+  completionDate         DateTime? @db.Date
+  datesAreProvisional    Boolean   @default(false)
+  extensionDays          Int       @default(0)
+  status                 String    @default("draft") @db.VarChar(64)
+  subcontractorSignedOn  DateTime? @db.Date
+  tradeSignedOn          DateTime? @db.Date
+  contractSignedOn       DateTime? @db.Date
+  totalCostInc           Decimal   @default(0) @db.Decimal(8, 2)
+  totalCostExc           Decimal   @default(0) @db.Decimal(8, 2)
+  totalTaxContent        Decimal   @default(0) @db.Decimal(8, 2)
+  companyName            String?   @db.VarChar(255)
+  companyUTR             String?   @db.VarChar(255)
+  tradeName              String?   @db.VarChar(255)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  payments               Payment[]
+
+  @@map("subcontracts")
+}
+
+// ============================================
+// PRICING
+// ============================================
+
+model PriceBreakdown {
+  id        Int       @id @default(autoincrement())
+  jobId     Int
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  priceDesc String?   @db.Text
+  price     Decimal   @default(0) @db.Decimal(10, 2)
+  included  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  pricesForWork PricesForWork[]
+
+  @@map("price_breakdowns")
+}
+
+model PricesForWork {
+  id               Int            @id @default(autoincrement())
+  priceBreakdownId Int
+  priceBreakdown   PriceBreakdown @relation(fields: [priceBreakdownId], references: [id], onDelete: Cascade)
+  description      String?        @db.Text
+  amount           Decimal        @default(0) @db.Decimal(10, 2)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@map("prices_for_work")
+}
+
+// ============================================
+// MEDIA & DOCUMENTS
+// ============================================
+
+model JobMedia {
+  id          Int       @id @default(autoincrement())
+  jobId       Int
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  fileName    String    @db.VarChar(255)
+  pictureName String?   @db.VarChar(255)
+  description String?   @db.Text
+  isDefault   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("job_media")
+}
+
+model Document {
+  id              Int       @id @default(autoincrement())
+  uuid            String    @unique @default(uuid()) @db.Uuid
+  ownerId         Int?
+  owner           Owner?    @relation("OwnerDocuments", fields: [ownerId], references: [id])
+  tradeId         Int?
+  trade           Trade?    @relation("TradeDocuments", fields: [tradeId], references: [id])
+  label           String?   @db.VarChar(255)
+  description     String?   @db.VarChar(255)
+  fileName        String    @db.VarChar(255)
+  docType         String?   @db.VarChar(255)
+  isOtherDocument Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("documents")
+}
+
+// ============================================
+// TEMPLATES
+// ============================================
+
+model WorkDescriptionTemplate {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  description String    @db.Text
+  price       Decimal   @default(0) @db.Decimal(20, 2)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("work_description_templates")
+}
+
+model ExclusionTemplate {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exclusion String    @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("exclusion_templates")
+}
+
+model WarrantyTemplate {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  description String    @db.VarChar(255)
+  conditions  String?   @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("warranty_templates")
+}
+
+// ============================================
+// CONTACTS
+// ============================================
+
+model Contact {
+  id             Int       @id @default(autoincrement())
+  uuid           String    @unique @default(uuid()) @db.Uuid
+  addedById      Int
+  addedBy        User      @relation(fields: [addedById], references: [id])
+  contactTitle   String?   @db.VarChar(255)
+  contactName    String    @db.VarChar(150)
+  contactSurname String?   @db.VarChar(150)
+  isDeleted      Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@map("contacts")
+}
+
+model ContactUs {
+  id        Int       @id @default(autoincrement())
+  firstName String    @db.VarChar(150)
+  lastName  String    @db.VarChar(150)
+  email     String    @db.VarChar(150)
+  message   String    @db.Text
+  createdAt DateTime  @default(now())
+
+  @@map("contact_us")
+}
+
+// ============================================
+// CHAT
+// ============================================
+
+model Conversation {
+  id               Int       @id @default(autoincrement())
+  jobId            Int       @unique
+  job              Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  externalId       String?   // TalkJS conversation ID
+  unreadCountTrade Int       @default(0)
+  unreadCountClient Int      @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@map("conversations")
+}
+
+// ============================================
+// LABOUR
+// ============================================
+
+model Labour {
+  id                   Int       @id @default(autoincrement())
+  uuid                 String    @unique @default(uuid()) @db.Uuid
+  jobId                Int       @unique
+  job                  Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  utr                  String?   @db.VarChar(50)
+  age                  Int?
+  skills               Json?
+  worksToBeUndertaken  String?   @db.Text
+  isTransportIncluded  Boolean   @default(false)
+  travelAllowance      String?   @db.Text
+  equipments           Json?
+  inclusionExclusion   String?   @db.Text
+  termsAndConditions   Boolean   @default(false)
+  rate                 Decimal?  @db.Decimal(10, 2)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@map("labour")
+}
+
+// ============================================
+// CONTRACT BUILDER
+// ============================================
+
+model JobBuilderStep {
+  id        Int       @id @default(autoincrement())
+  jobId     Int
+  job       Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  code      String    @db.VarChar(50)
+  status    String    @default("incomplete") @db.VarChar(20) // incomplete, complete
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([jobId, code])
+  @@map("job_builder_steps")
+}
+

@@ -1,0 +1,294 @@
+---
+alwaysApply: true
+---
+
+# Naileddown Development Guidelines for Cursor
+
+## Project Overview
+Naileddown is a contract management platform for UK trades, contractors, and property owners.
+It enables digital contract creation, signing, defect management, payments, and job tracking.
+The platform supports domestic contracts under England/Wales and Scottish law.
+
+## Technology Stack
+
+### Backend
+- **Runtime**: Node.js with Express.js
+- **Language**: TypeScript
+- **Database**: PostgreSQL with Prisma ORM
+- **Authentication**: JWT (JSON Web Tokens)
+- **Validation**: Zod + express-validator
+- **File Uploads**: Multer
+
+### Frontend
+- **Framework**: Next.js 14 with App Router
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS
+- **State Management**: Zustand
+- **Forms**: react-hook-form
+- **Animations**: Framer Motion
+- **UI Components**: Headless UI + Heroicons
+- **Notifications**: react-hot-toast
+
+## Architecture Overview
+
+### Separation of Concerns
+- Backend and frontend are separate applications
+- Backend runs on Express.js (default port 5000)
+- Frontend runs on Next.js (default port 3000)
+- All API calls go through the `frontend/src/lib/api.ts` client
+- Never mix backend and frontend code
+
+### API Communication
+- Frontend uses Axios for HTTP requests
+- All authenticated requests include JWT in Authorization header
+- Backend validates JWT in auth middleware before processing requests
+
+## Preservation Rules
+- Do not change the core authentication flow without explicit instruction
+- Keep the Express backend and Next.js frontend strictly separate
+- Do not introduce alternative state management libraries (stick with Zustand)
+- Preserve the contract workflow states (draft → requested → signed → complete)
+- Do not modify the UK contract law compliance structure
+
+## Data Ownership Model (CRITICAL)
+
+Unlike multi-tenant systems, Naileddown uses user-based data ownership. Each user owns their data and contracts link users together.
+
+### Ownership Rules
+- Jobs/Contracts link an Owner (client) and Trade (contractor)
+- The user who creates a record owns it
+- Always verify the authenticated user has access to the requested resource
+- Use userId from JWT token, NEVER from request body/params for ownership checks
+
+### Query Patterns
+```typescript
+// CORRECT - userId from authenticated token
+const contracts = await prisma.job.findMany({
+  where: {
+    OR: [
+      { trade: { userId: req.user.id } },
+      { owner: { userId: req.user.id } }
+    ]
+  }
+});
+
+// WRONG - userId from request (NEVER DO THIS)
+const contracts = await prisma.job.findMany({
+  where: { createdById: req.body.userId }
+});
+```
+
+### Access Verification
+- Before returning any record, verify user has legitimate access
+- Return 404 (not 403) for records user cannot access - prevents enumeration
+- Log suspicious access attempts for security auditing
+
+## Contract Workflow States
+
+Contracts follow a strict state machine:
+
+1. `JOB_DRAFT` - Initial creation, editable
+2. `CONTRACT_REQUESTED` - Sent to other party
+3. `JOB_FOR_ACCEPTANCE` - Awaiting acceptance
+4. `JOB_ACCEPTED` - Accepted, awaiting signatures
+5. `CONTRACT_CLIENT_SIGNED` / `CONTRACT_TRADE_SIGNED` - Partially signed
+6. `CONTRACT_BOTH_SIGNED` - Fully executed contract
+7. `CONTRACT_TRADE_MARKED_COMPLETE` - Work completed by trade
+8. `JOB_COMPLETE` - Confirmed complete
+9. `JOB_COMPLETE_POST_DEFECTS` - Completed with defect period
+10. `CONTRACT_TERMINATION_NOTICE` / `CONTRACT_TERMINATED` - Terminated
+11. `JOB_ARCHIVED` - Archived
+
+Never allow invalid state transitions. Always validate current state before updating.
+
+## Database and Prisma Rules
+- Use Prisma for all database operations
+- Never bypass Prisma with raw SQL unless absolutely necessary
+- Every new feature storing data must include:
+  - Prisma schema update
+  - Migration file
+  - API route handler
+  - Frontend integration
+- All monetary values use Decimal type with appropriate precision
+- Dates use UK format: dd/mm/yyyy
+
+## API Route Structure
+
+Backend routes follow this pattern:
+```
+/api/auth/*     - Authentication (login, register, refresh)
+/api/users/*    - User profile management
+/api/contracts/* - Job/contract CRUD and workflow
+/api/defects/*  - Defect management
+/api/payments/* - Payment tracking
+/api/uploads/*  - File upload handling
+```
+
+### API Response Format
+```typescript
+// Success response
+{ success: true, data: {...} }
+
+// Error response
+{ success: false, error: "Error message", code: "ERROR_CODE" }
+```
+
+### Authentication Middleware
+- All routes except auth endpoints require valid JWT
+- Extract user from token: `req.user = decoded`
+- Check token expiry and refresh as needed
+
+## Frontend Structure
+
+### App Router Layout
+```
+src/app/
+├── (auth)/           # Public auth pages (login, register)
+│   └── layout.tsx    # Auth layout (no sidebar)
+├── (dashboard)/      # Protected dashboard pages
+│   └── layout.tsx    # Dashboard layout (with sidebar)
+├── globals.css       # Global styles
+└── layout.tsx        # Root layout
+```
+
+### Component Philosophy
+- Use Headless UI for accessible interactive components
+- Style with Tailwind CSS utility classes
+- Keep components focused and single-responsibility
+- Reuse shared components from `src/components/`
+
+### State Management with Zustand
+```typescript
+// Store pattern
+const useStore = create((set) => ({
+  user: null,
+  setUser: (user) => set({ user }),
+  logout: () => set({ user: null, token: null })
+}));
+
+// Usage in components
+const { user, setUser } = useStore();
+```
+
+## UI Layout Standards
+
+### Dashboard Shell
+- Left sidebar: Logo, navigation, user menu
+- Top bar: Page title, actions, notifications
+- Main content: Responsive container with proper padding
+- Mobile: Collapsible sidebar, touch-friendly targets
+
+### Navigation Groups
+1. Dashboard (overview, stats)
+2. Contracts (jobs, templates)
+3. Classifieds (job board)
+4. Connections (network)
+5. Transactions (payments, invoices)
+6. Settings (profile, preferences)
+
+### Form Patterns
+- Use react-hook-form for all forms
+- Show validation errors inline
+- Disable submit button while processing
+- Show loading states with spinners
+- Use toast notifications for success/error feedback
+
+## Design Tokens
+
+### Colours
+- Primary: Brand colours for actions and emphasis
+- Neutral: Greys for backgrounds, borders, text
+- Success: Green for positive states
+- Warning: Amber for caution
+- Danger: Red for errors and destructive actions
+
+### Typography
+- Headings: Clear hierarchy with semantic HTML
+- Body: Readable size with comfortable line height
+- Monospace: For codes, references, technical data
+
+### Spacing
+- Follow Tailwind spacing scale consistently
+- Use gap utilities for flex/grid layouts
+- Maintain consistent padding in cards and sections
+
+## File Upload Handling
+
+### Upload Directories
+```
+backend/uploads/
+├── defects/      # Defect photos
+├── documents/    # Contract documents
+├── images/       # Job/classified images
+├── profile/      # Profile pictures
+└── signatures/   # Digital signatures
+```
+
+### Upload Rules
+- Validate file types on both frontend and backend
+- Limit file sizes appropriately
+- Generate unique filenames to prevent collisions
+- Store file paths in database, not base64 data
+
+## Signature Handling
+- Use react-signature-canvas for capturing signatures
+- Store signature images in uploads/signatures/
+- Link signatures to specific contracts and users
+- Signatures are legally binding - treat with care
+
+## Security Requirements
+- Never commit secrets to source control
+- Use environment variables for all credentials
+- Sanitize all user inputs
+- Validate JWT on every protected route
+- Hash passwords with bcrypt (never store plaintext)
+- Use HTTPS in production
+
+## Code Quality Standards
+- Use TypeScript consistently with proper types
+- Avoid `any` type - define interfaces
+- Handle errors gracefully with try/catch
+- Log errors for debugging but don't expose internals to users
+- Follow existing patterns in the codebase
+
+## Performance Guidelines
+- Use pagination for list endpoints
+- Lazy load heavy components
+- Optimize images before upload
+- Use appropriate database indexes
+- Avoid N+1 query patterns with Prisma includes
+
+## Date and Currency Format
+- Dates: UK format dd/mm/yyyy (NEVER use mm/dd/yyyy)
+- Currency: GBP (£) with 2 decimal places
+- Use date-fns for date manipulation
+- Use currency.js for monetary calculations
+
+## Windows Development
+- Use PowerShell commands only
+- Use forward slashes in code paths
+- Be aware of line ending differences (CRLF vs LF)
+
+## Testing Checklist
+Before marking a feature complete:
+- [ ] API endpoint works with valid data
+- [ ] API handles invalid data gracefully
+- [ ] Frontend displays loading states
+- [ ] Frontend handles errors with user feedback
+- [ ] Mobile responsive design works
+- [ ] Authentication is enforced where required
+
+## Common Pitfalls to Avoid
+1. Don't trust client-side data for authorization
+2. Don't expose internal IDs in URLs when UUIDs are available
+3. Don't forget to handle the "loading" and "error" states
+4. Don't hardcode values that should be configurable
+5. Don't create duplicate routes or components
+6. Don't bypass the established API client in frontend
+
+## Accessibility Requirements
+- All interactive elements must be keyboard accessible
+- Provide focus states for navigation
+- Use semantic HTML elements
+- Include alt text for images
+- Maintain colour contrast ratios (WCAG AA minimum)
